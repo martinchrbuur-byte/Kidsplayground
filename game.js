@@ -20,7 +20,7 @@
   const ROWS = 11;
   const TILE = 48;
   let round = 1;
-  let lives = 3;
+  let lives = 5;
   let running = false;
   let won = false;
   let soundEnabled = true;
@@ -35,7 +35,11 @@
   let lastMonsterMove = 0;
   let lastTowerShot = 0;
   let lastTime = 0;
-  let keys = {};
+  let lastFrame = 0;
+  let lastPlayerStep = 0;
+  let monstersFrozenUntil = 0;
+  const heldDirections = [];
+  const PLAYER_STEP_MS = 110;
 
   const keyDirections = {
     ArrowUp: { x: 0, y: -1 }, w: { x: 0, y: -1 }, W: { x: 0, y: -1 },
@@ -84,12 +88,13 @@
     tower = farthestOpenCell(openCells.filter((cell) => distance(cell, star) > 4), { x: 1, y: 1 });
 
     caves = [];
+    player = { x: 1, y: 1, rx: 1, ry: 1 };
     const caveOptions = openCells.filter((cell) =>
-      distance(cell, player) > 5 &&
+      distance(cell, player) > 8 &&
       distance(cell, star) > 3 &&
       distance(cell, tower) > 3
     );
-    const caveCount = Math.min(2 + round, caveOptions.length);
+    const caveCount = Math.min(2 + Math.ceil(round / 2), 6, caveOptions.length);
     while (caves.length < caveCount) {
       const candidate = randomChoice(caveOptions);
       if (!caves.some((cave) => cave.x === candidate.x && cave.y === candidate.y)) {
@@ -97,8 +102,7 @@
       }
     }
 
-    player = { x: 1, y: 1 };
-    monsters = caves.map((cave, index) => ({ x: cave.x, y: cave.y, id: index }));
+    monsters = caves.map((cave, index) => ({ x: cave.x, y: cave.y, rx: cave.x, ry: cave.y, id: index }));
   }
 
   function distance(a, b) {
@@ -134,17 +138,16 @@
     return x >= 0 && x < COLS && y >= 0 && y < ROWS && maze[y][x] === 0;
   }
 
-  function movePlayer(direction) {
-    if (!running) return;
+  function movePlayer(direction, now = performance.now()) {
+    if (!running) return false;
     const next = { x: player.x + direction.x, y: player.y + direction.y };
-    if (!isOpen(next.x, next.y)) {
-      setMessage("Kæmpe muren blokerer vejen.");
-      playTone(110, 0.05);
-      return;
-    }
-    player = next;
+    if (!isOpen(next.x, next.y)) return false;
+    lastPlayerStep = now;
+    player.x = next.x;
+    player.y = next.y;
     checkCollisions();
-    if (distance(player, star) === 0) winRound();
+    if (running && distance(player, star) === 0) winRound();
+    return true;
   }
 
   function checkCollisions() {
@@ -160,7 +163,7 @@
     const now = performance.now();
     if (now < invulnerableUntil) return;
     lives -= 1;
-    invulnerableUntil = now + 1800;
+    invulnerableUntil = now + 2500;
     updateHud();
     playTone(150, 0.18);
     if (lives <= 0) {
@@ -207,10 +210,10 @@
     const now = performance.now();
     if (now < towerReadyAt) return;
 
-    towerReadyAt = now + 8000;
+    towerReadyAt = now + 6000;
     let destroyed = 0;
     monsters = monsters.filter((monster) => {
-      if (distance(monster, tower) <= 6) {
+      if (distance(monster, tower) <= 7) {
         destroyed += 1;
         return false;
       }
@@ -220,37 +223,70 @@
     playTone(392, 0.16);
   }
 
+  function pathDistancesFrom(origin) {
+    const distances = new Map([[`${origin.x},${origin.y}`, 0]]);
+    const queue = [origin];
+    for (let i = 0; i < queue.length; i += 1) {
+      const current = queue[i];
+      const d = distances.get(`${current.x},${current.y}`);
+      for (const direction of [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }]) {
+        const next = { x: current.x + direction.x, y: current.y + direction.y };
+        const key = `${next.x},${next.y}`;
+        if (isOpen(next.x, next.y) && !distances.has(key)) {
+          distances.set(key, d + 1);
+          queue.push(next);
+        }
+      }
+    }
+    return distances;
+  }
+
   function moveMonsters(now) {
-    if (now - lastMonsterMove < Math.max(300, 850 - round * 45)) return;
+    if (now < monstersFrozenUntil) return;
+    if (now - lastMonsterMove < Math.max(550, 1100 - round * 40)) return;
     lastMonsterMove = now;
+    const fromPlayer = pathDistancesFrom(player);
 
     for (const monster of monsters) {
-      if (distance(monster, player) > 10 && Math.random() > 0.2) continue;
-      const options = [
-        { x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }
-      ].sort((a, b) => {
-        const da = distance({ x: monster.x + a.x, y: monster.y + a.y }, player);
-        const db = distance({ x: monster.x + b.x, y: monster.y + b.y }, player);
-        return da - db;
-      });
-
-      const reachable = options.filter((direction) => isOpen(monster.x + direction.x, monster.y + direction.y));
+      const reachable = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }]
+        .filter((direction) => isOpen(monster.x + direction.x, monster.y + direction.y));
       if (!reachable.length) continue;
-      const step = Math.random() < 0.72 ? reachable[0] : randomChoice(reachable);
+      const here = fromPlayer.get(`${monster.x},${monster.y}`) ?? Infinity;
+      let step = randomChoice(reachable);
+      if (here <= 7 && Math.random() < 0.6) {
+        const closer = reachable.filter((direction) =>
+          (fromPlayer.get(`${monster.x + direction.x},${monster.y + direction.y}`) ?? Infinity) < here);
+        if (closer.length) step = closer[0];
+      }
       monster.x += step.x;
       monster.y += step.y;
     }
     checkCollisions();
   }
 
+  function glide(entity, dt) {
+    const k = 1 - Math.exp(-dt / 45);
+    entity.rx += (entity.x - entity.rx) * k;
+    entity.ry += (entity.y - entity.ry) * k;
+    if (Math.abs(entity.x - entity.rx) < 0.002) entity.rx = entity.x;
+    if (Math.abs(entity.y - entity.ry) < 0.002) entity.ry = entity.y;
+  }
+
+  function handleHeldKeys(now) {
+    if (!running || !heldDirections.length || now - lastPlayerStep < PLAYER_STEP_MS) return;
+    for (let i = heldDirections.length - 1; i >= 0; i -= 1) {
+      if (movePlayer(heldDirections[i], now)) return;
+    }
+  }
+
   function autoTowerShot(now) {
-    if (now - lastTowerShot < Math.max(1800, 3000 - round * 150)) return;
+    if (now - lastTowerShot < Math.max(1500, 2200 - round * 100)) return;
     lastTowerShot = now;
     let closest = null;
     let closestDistance = Infinity;
     for (const monster of monsters) {
       const d = distance(monster, tower);
-      if (d <= 5 && d < closestDistance) {
+      if (d <= 6 && d < closestDistance) {
         closest = monster;
         closestDistance = d;
       }
@@ -278,10 +314,10 @@
     drawTower(tower.x, tower.y);
     drawStar(star.x, star.y);
 
-    for (const monster of monsters) drawMonster(monster.x, monster.y);
+    for (const monster of monsters) drawMonster(monster.rx, monster.ry);
 
     if (performance.now() >= invulnerableUntil || Math.floor(performance.now() / 120) % 2 === 0) {
-      drawPlayer(player.x, player.y);
+      drawPlayer(player.rx, player.ry);
     }
   }
 
@@ -421,7 +457,12 @@
   }
 
   function gameLoop(now) {
+    const dt = Math.min(now - (lastFrame || now), 50);
+    lastFrame = now;
+    glide(player, dt);
+    for (const monster of monsters) glide(monster, dt);
     if (running) {
+      handleHeldKeys(now);
       moveMonsters(now);
       autoTowerShot(now);
     }
@@ -437,12 +478,14 @@
 
   function startRound() {
     generateMaze();
-    lives = 3;
+    lives = 5;
     running = true;
+    heldDirections.length = 0;
     won = false;
     towerReadyAt = 0;
     invulnerableUntil = 0;
     lastMonsterMove = performance.now();
+    monstersFrozenUntil = performance.now() + 3000;
     lastTowerShot = performance.now();
     startOverlay.classList.add("hidden");
     endOverlay.classList.add("hidden");
@@ -466,23 +509,47 @@
     soundButton.setAttribute("aria-label", soundEnabled ? "Slå lyd fra" : "Slå lyd til");
   });
 
+  function holdDirection(direction) {
+    const index = heldDirections.indexOf(direction);
+    if (index !== -1) heldDirections.splice(index, 1);
+    heldDirections.push(direction);
+  }
+
+  function releaseDirection(direction) {
+    const index = heldDirections.indexOf(direction);
+    if (index !== -1) heldDirections.splice(index, 1);
+  }
+
   window.addEventListener("keydown", (event) => {
-    if (keyDirections[event.key]) {
+    const direction = keyDirections[event.key];
+    if (direction) {
       event.preventDefault();
-      movePlayer(keyDirections[event.key]);
+      if (!event.repeat) {
+        holdDirection(direction);
+        if (performance.now() - lastPlayerStep >= PLAYER_STEP_MS) movePlayer(direction);
+      }
     } else if (event.key === " " || event.key === "Enter") {
       event.preventDefault();
       activateTower();
     }
   });
 
+  window.addEventListener("keyup", (event) => {
+    if (keyDirections[event.key]) releaseDirection(keyDirections[event.key]);
+  });
+  window.addEventListener("blur", () => { heldDirections.length = 0; });
+
+  const buttonDirections = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
   for (const button of document.querySelectorAll("[data-direction]")) {
-    const directionName = button.dataset.direction;
-    const directions = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
+    const direction = buttonDirections[button.dataset.direction];
     button.addEventListener("pointerdown", (event) => {
       event.preventDefault();
-      movePlayer(directions[directionName]);
+      holdDirection(direction);
+      movePlayer(direction);
     });
+    for (const type of ["pointerup", "pointerleave", "pointercancel"]) {
+      button.addEventListener(type, () => releaseDirection(direction));
+    }
   }
 
   generateMaze();
