@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Et børnevenligt labyrintspil med monstre, huler og et krafttårn">
     <title>Stjernevejens Labyrint</title>
+    <link rel="icon" href="data:,">
     <link rel="stylesheet" href="styles.css">
   </head>
   <body>
@@ -14,7 +15,10 @@
           <p class="eyebrow">KIDSPLAYGROUND</p>
           <h1>Stjernevejens Labyrint</h1>
         </div>
-        <button id="soundButton" class="icon-button" type="button" aria-label="Slå lyd fra">🔊</button>
+        <div class="topbar-actions">
+          <button id="pauseButton" class="icon-button" type="button" aria-label="Sæt spillet på pause" disabled>⏸</button>
+          <button id="soundButton" class="icon-button" type="button" aria-label="Slå lyd fra">🔊</button>
+        </div>
       </header>
 
       <section class="game-layout">
@@ -25,8 +29,12 @@
           </div>
 
           <div class="stats" aria-label="Spilstatus">
-            <div><span>Liv</span><strong id="lives" aria-label="3 liv">♥ ♥ ♥</strong></div>
+            <div><span>Liv</span><strong id="lives" aria-label="5 liv">♥ ♥ ♥ ♥ ♥</strong></div>
             <div><span>Runde</span><strong id="round">1</strong></div>
+            <div><span>Sværhed</span><strong id="difficultyLabel">Normal</strong></div>
+            <div><span>Bane</span><strong id="worldLabel">Stjerneskoven</strong></div>
+            <div><span>Bonus</span><strong id="shardProgress">0/1</strong></div>
+            <div><span>Power-up</span><strong id="powerupStatus">Ingen</strong></div>
             <div><span>Tårn</span><strong id="towerCharge">Klar!</strong></div>
           </div>
 
@@ -35,18 +43,39 @@
             <p><b class="legend-mark monster-mark">M</b> Monster</p>
             <p><b class="legend-mark star-mark">★</b> Stjernen</p>
             <p><b class="legend-mark tower-mark">♜</b> Krafttårn</p>
+            <p><b class="legend-mark powerup-mark">+</b> Power-up</p>
+            <p><b class="legend-mark shard-mark">✦</b> Stjernestøv</p>
           </div>
 
+          <div class="tower-meter" aria-label="Tårnets opladning"><span id="towerMeter"></span></div>
+          <p id="goalHint" class="goal-hint">Find stjernen!</p>
           <button id="towerButton" class="tower-button" type="button">Aktivér krafttårn</button>
         </aside>
 
         <div class="board-wrap">
           <canvas id="gameCanvas" width="720" height="528" aria-label="Labyrintspil"></canvas>
+          <div id="tutorialBanner" class="tutorial-banner hidden" role="status">
+            <span id="tutorialText"></span>
+            <button id="tutorialSkip" type="button">Spring over</button>
+          </div>
           <div id="startOverlay" class="overlay">
             <div class="overlay-card">
-              <p class="overlay-kicker">Runde 1</p>
+              <p id="startKicker" class="overlay-kicker">Runde 1</p>
               <h2>Klar til eventyret?</h2>
-              <p>Flyt med <b>pile</b>, <b>WASD</b> eller knapperne på skærmen. Undgå monstre. Find stjernen!</p>
+              <p>Flyt med <b>pile</b>, <b>WASD</b>, swipe eller knapperne på skærmen. Undgå monstre. Find stjernen!</p>
+              <div class="start-options">
+                <label>Sværhed
+                  <select id="difficultySelect">
+                    <option value="easy">Let</option>
+                    <option value="normal" selected>Normal</option>
+                    <option value="hard">Svær</option>
+                  </select>
+                </label>
+                <label>Bane
+                  <select id="levelSelect" aria-label="Vælg bane"></select>
+                </label>
+              </div>
+              <p id="unlockMessage" class="unlock-message"></p>
               <button id="startButton" class="primary-button" type="button">Start spillet</button>
             </div>
           </div>
@@ -55,7 +84,18 @@
               <p id="endKicker" class="overlay-kicker">Runden er vundet!</p>
               <h2 id="endTitle">Du fandt stjernen!</h2>
               <p id="endMessage">Det var et fantastisk eventyr.</p>
+              <p id="endBonus" class="unlock-message"></p>
               <button id="endButton" class="primary-button" type="button">Næste runde</button>
+              <button id="menuButton" class="secondary-button" type="button">Vælg bane og sværhed</button>
+            </div>
+          </div>
+          <div id="pauseOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Spillet er på pause">
+            <div class="overlay-card">
+              <p class="overlay-kicker">Pause</p>
+              <h2>Tag en lille pause</h2>
+              <p>Monstrene venter på dig. Tryk på knappen eller tasten <b>P</b> for at fortsætte.</p>
+              <button id="resumeButton" class="primary-button" type="button">Fortsæt</button>
+              <button id="pauseRestartButton" class="secondary-button" type="button">Start banen forfra</button>
             </div>
           </div>
         </div>
