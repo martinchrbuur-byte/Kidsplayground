@@ -3,21 +3,75 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Et fremtidigt spil for børn">
-    <title>Kidsplayground</title>
+    <meta name="description" content="Et børnevenligt labyrintspil med monstre, huler og et krafttårn">
+    <title>Stjernevejens Labyrint</title>
     <link rel="stylesheet" href="styles.css">
   </head>
   <body>
-    <main class="game-shell">
-      <header>
-        <p class="eyebrow">KIDSPLAYGROUND</p>
-        <h1>Her bliver der snart plads til et spil</h1>
+    <main class="game-app">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">KIDSPLAYGROUND</p>
+          <h1>Stjernevejens Labyrint</h1>
+        </div>
+        <button id="soundButton" class="icon-button" type="button" aria-label="Slå lyd fra">🔊</button>
       </header>
 
-      <section class="game-board" aria-label="Plads til det fremtidige spil">
-        <div class="game-board__icon" aria-hidden="true">★</div>
-        <p>Spillet er endnu ikke valgt.</p>
+      <section class="game-layout">
+        <aside class="info-panel" aria-label="Spilinformation">
+          <div class="story">
+            <span class="story-icon" aria-hidden="true">🌟</span>
+            <p>Stjernen er gået tabt i Monsterlabyrinten. Hjælp eventyreren med at finde den!</p>
+          </div>
+
+          <div class="stats" aria-label="Spilstatus">
+            <div><span>Liv</span><strong id="lives" aria-label="3 liv">♥ ♥ ♥</strong></div>
+            <div><span>Runde</span><strong id="round">1</strong></div>
+            <div><span>Tårn</span><strong id="towerCharge">Klar!</strong></div>
+          </div>
+
+          <div class="legend" aria-label="Forklaring">
+            <p><b class="legend-mark player-mark">●</b> Dig</p>
+            <p><b class="legend-mark monster-mark">M</b> Monster</p>
+            <p><b class="legend-mark star-mark">★</b> Stjernen</p>
+            <p><b class="legend-mark tower-mark">♜</b> Krafttårn</p>
+          </div>
+
+          <button id="towerButton" class="tower-button" type="button">Aktivér krafttårn</button>
+        </aside>
+
+        <div class="board-wrap">
+          <canvas id="gameCanvas" width="720" height="528" aria-label="Labyrintspil"></canvas>
+          <div id="startOverlay" class="overlay">
+            <div class="overlay-card">
+              <p class="overlay-kicker">Runde 1</p>
+              <h2>Klar til eventyret?</h2>
+              <p>Flyt med <b>pile</b>, <b>WASD</b> eller knapperne på skærmen. Undgå monstre. Find stjernen!</p>
+              <button id="startButton" class="primary-button" type="button">Start spillet</button>
+            </div>
+          </div>
+          <div id="endOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+            <div class="overlay-card">
+              <p id="endKicker" class="overlay-kicker">Runden er vundet!</p>
+              <h2 id="endTitle">Du fandt stjernen!</h2>
+              <p id="endMessage">Det var et fantastisk eventyr.</p>
+              <button id="endButton" class="primary-button" type="button">Næste runde</button>
+            </div>
+          </div>
+        </div>
       </section>
+
+      <nav class="controls" aria-label="Spilstyring">
+        <button type="button" data-direction="up" aria-label="Flyt op">▲</button>
+        <div>
+          <button type="button" data-direction="left" aria-label="Flyt til venstre">◀</button>
+          <button type="button" data-direction="down" aria-label="Flyt ned">▼</button>
+          <button type="button" data-direction="right" aria-label="Flyt til højre">▶</button>
+        </div>
+      </nav>
+
+      <p id="message" class="message" aria-live="polite">Vælg Start spillet for at begynde.</p>
     </main>
+    <script src="game.js"></script>
   </body>
 </html>
