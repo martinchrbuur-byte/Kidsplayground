@@ -17,3 +17,5 @@ Når der senere tilføjes CSS- eller JavaScript-filer, bør samme mappe være p�
 5. Gem indstillingen. GitHub viser den offentligt tilgængelige adresse, når buildet er færdigt.
 
 For private repositories kan Pages-adgang og synlighed være begrænset af organisationens og GitHub-abonnementets indstillinger. Privatindhold skal ikke gøres offentligt uden udtrykkeligt samtykke.
+
+Repositoryet er aktuelt privat, og aktivering af GitHub Pages blev afvist af GitHub med begrænsningen **"Your current plan does not support GitHub Pages for this repository"**. Siden er derfor ikke publiceret endnu. For at publicere den kræves en GitHub-plan eller et repositorysetup, der understøtter Pages, eller at brugerens synlighedssamtykke til en offentlig udgivelse er indhentet.
